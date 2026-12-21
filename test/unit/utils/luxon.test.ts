@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import { describe, expect, it } from 'vitest'
 
-import { minuteChanged } from '@/utils/luxon'
+import { minuteChanged, usesTwelveHourClock } from '@/utils/luxon'
 
 describe('minuteChanged', () => {
   const at = (iso: string): DateTime => DateTime.fromISO(iso, { zone: 'Europe/Berlin' })
@@ -24,5 +24,17 @@ describe('minuteChanged', () => {
   it('treats a missing value as changed', () => {
     expect(minuteChanged(at('2025-06-15T12:00:00'), undefined))
       .toBe(true)
+  })
+})
+
+describe('usesTwelveHourClock', () => {
+  it.each([
+    ['en-US', true],
+    ['de', false],
+    ['de-u-hc-h12', true],
+    ['en-US-u-hc-h23', false],
+  ])('%s → %s', (locale, expected) => {
+    expect(usesTwelveHourClock(locale))
+      .toBe(expected)
   })
 })

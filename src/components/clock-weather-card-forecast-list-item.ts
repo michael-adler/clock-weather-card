@@ -14,7 +14,7 @@ class ClockWeatherCardForecastListItem extends AbstractClockWeatherCardComponent
 
   public render(): TemplateResult {
     const {
-      label, condition, isNight, animatedIcon, weatherIconType,
+      label, condition, isNight, animatedIcon, weatherIconType, hideBar, monochrome,
       lowLabel, highLabel,
       barLowPercent, barHighPercent, gradientStops,
       showCurrentIndicator, currentTempPercent,
@@ -23,10 +23,10 @@ class ClockWeatherCardForecastListItem extends AbstractClockWeatherCardComponent
     const gradient = gradientStops
       .map(s => `${s.color} ${s.percent}%`)
       .join(', ')
-    const fillStyle = `left: ${barLowPercent}%; right: ${100 - barHighPercent}%; background: linear-gradient(to right, ${gradient});`
+    // Monochrome bars are outlined instead of colored, so they stay crisp on e-ink and grayscale screens.
+    const fillStyle = `left: ${barLowPercent}%; right: ${100 - barHighPercent}%;${monochrome ? '' : ` background: linear-gradient(to right, ${gradient});`}`
     const dotStyle = `--_dot-left: ${currentTempPercent}%;`
-
-    return html`
+    const icon = html`
       <span class="label" title=${label}>${label}</span>
       <clock-weather-card-icon
         .weatherState=${condition}
@@ -35,8 +35,20 @@ class ClockWeatherCardForecastListItem extends AbstractClockWeatherCardComponent
         .weatherIconType=${weatherIconType}
         compact
       ></clock-weather-card-icon>
+    `
+
+    if (hideBar) {
+      return html`
+        ${icon}
+        <span class="temperatures">${[lowLabel, highLabel].filter(l => l !== null)
+    .join(' / ')}</span>
+      `
+    }
+
+    return html`
+      ${icon}
       <span class="temperature-low">${lowLabel ?? nothing}</span>
-      <div class="bar-track">
+      <div class="bar-track ${monochrome ? 'bar-track--monochrome' : ''}">
         <div class="bar-fill" style=${fillStyle}></div>
         ${showCurrentIndicator ? html`<div class="dot" style=${dotStyle}></div>` : nothing}
       </div>

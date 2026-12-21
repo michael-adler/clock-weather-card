@@ -32,11 +32,13 @@ describe('resolveConfig', () => {
         temperatureUnit: '°C',
         temperatureSensor: null,
         weather_animation: false,
+        hide_dividers: false,
         header: {
           hide: false,
           animated_icons: true,
           weather_icon_type: 'line',
           weather_icon_size: null,
+          bottom_spacing: null,
           round_temperatures: true,
           rows: [
             {
@@ -92,6 +94,17 @@ describe('resolveConfig', () => {
           attribute_unit: null,
           font_size: null,
           gradient: DEFAULT_GRADIENT,
+          hide_bar: false,
+          overnight_lows: false,
+        },
+        forecast_chart: {
+          hide: true,
+          weather_entity: 'weather.home',
+          count: 12,
+          round_temperatures: true,
+          beside_list: false,
+          gradient: DEFAULT_GRADIENT,
+          monochrome: false,
         },
       })
   })

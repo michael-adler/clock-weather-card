@@ -26,6 +26,8 @@ const NEW_SEGMENTS: { [T in SegmentConfig['type']]: SegmentConfig } = {
   text: { type: 'text', text: '' },
   template: { type: 'template', template: '' },
   spacer: { type: 'spacer' },
+  wind: { type: 'wind' },
+  temperature_trend: { type: 'temperature_trend' },
 }
 
 const move = <T>(list: T[], from: number, to: number): T[] => {

@@ -54,3 +54,7 @@ export const isValidLocale = (locale: string): boolean => {
     return false
   }
 }
+
+/** Whether the locale, including an hour cycle extension such as -u-hc-h12, shows a 12-hour clock. */
+export const usesTwelveHourClock = (locale: string): boolean => new Intl.DateTimeFormat(locale, { hour: 'numeric' })
+  .resolvedOptions().hour12 === true

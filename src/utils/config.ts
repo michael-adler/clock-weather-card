@@ -40,10 +40,13 @@ export const DEFAULTS = {
   sun_entity: 'sun.sun',
   round_temperatures: true,
   weather_animation: false,
+  hide_dividers: false,
   sections: {
     header: { hide: false, animated_icons: true },
     forecast_strip: { hide: false, forecast_type: 'hourly', count: 24, animated_icons: false, hide_sunrise_sunset: false, hide_attribute: false, time_pattern: DEFAULT_TIME_PATTERN, attribute: 'precipitation_probability' },
-    forecast_list: { hide: false, forecast_type: 'daily', count: 5, row_height: '28px', bar_thickness: '60%', hide_current_temp_indicator: false, animated_icons: false, time_pattern: DEFAULT_TIME_PATTERN, attribute: 'temperature' },
+    forecast_list: { hide: false, forecast_type: 'daily', count: 5, row_height: '28px', bar_thickness: '60%', hide_current_temp_indicator: false, animated_icons: false, time_pattern: DEFAULT_TIME_PATTERN, attribute: 'temperature', hide_bar: false, overnight_lows: false },
+    // Opt-in, unlike the other sections: it fetches the recorded history.
+    forecast_chart: { hide: true, count: 12, beside_list: false },
   },
 } as const satisfies Partial<ClockWeatherCardConfig>
 
@@ -100,6 +103,23 @@ function validateConfig(config: ClockWeatherCardConfig, hass: HomeAssistant): vo
   }
 
   const { header, forecast_strip: strip, forecast_list: list } = config.sections ?? {}
+
+  // Options of this fork, kept in one block so merges from upstream don't conflict.
+  const chart = config.sections?.forecast_chart
+  assertBoolean('hide_dividers', config.hide_dividers)
+  assertCssLength('sections.header.bottom_spacing', header?.bottom_spacing)
+  header?.rows?.forEach((row, i) => assertPositiveInteger(`sections.header.rows[${i}].column`, row.column))
+  assertBoolean('sections.forecast_list.hide_bar', list?.hide_bar)
+  assertBoolean('sections.forecast_list.overnight_lows', list?.overnight_lows)
+  if (list?.overnight_lows === true && (list.forecast_type ?? 'daily') !== 'daily') {
+    throw optionRequiresValue('sections.forecast_list.overnight_lows', 'sections.forecast_list.forecast_type', 'daily')
+  }
+  assertEntityExists(chart?.weather_entity)
+  assertBoolean('sections.forecast_chart.hide', chart?.hide)
+  assertBoolean('sections.forecast_chart.round_temperatures', chart?.round_temperatures)
+  assertBoolean('sections.forecast_chart.beside_list', chart?.beside_list)
+  assertPositiveInteger('sections.forecast_chart.count', chart?.count)
+  if (chart?.gradient !== undefined) assertColorMap('sections.forecast_chart.gradient', chart.gradient)
 
   assertEntityExists(config.entity)
   assertEntityExists(config.sun_entity)
@@ -238,6 +258,7 @@ export function resolveConfig(config: ClockWeatherCardConfig, hass: HomeAssistan
   const header = definedKeys(config.sections?.header)
   const strip = definedKeys(config.sections?.forecast_strip)
   const list = definedKeys(config.sections?.forecast_list)
+  const chart = definedKeys(config.sections?.forecast_chart)
   const D = DEFAULTS.sections
   const inherited = {
     weather_icon_type: config.weather_icon_type || DEFAULTS.weather_icon_type,
@@ -253,7 +274,8 @@ export function resolveConfig(config: ClockWeatherCardConfig, hass: HomeAssistan
     temperatureUnit: config.temperature_unit ? TEMPERATURE_UNIT_SYMBOLS[config.temperature_unit] : hassService.getTemperatureUnit(hass),
     temperatureSensor: config.additional_sensors?.temperature ?? null,
     weather_animation: config.weather_animation ?? DEFAULTS.weather_animation,
-    header: { ...D.header, ...inherited, rows: DEFAULT_ROWS, weather_icon_size: null, ...header },
+    hide_dividers: config.hide_dividers ?? DEFAULTS.hide_dividers,
+    header: { ...D.header, ...inherited, rows: DEFAULT_ROWS, weather_icon_size: null, bottom_spacing: null, ...header },
     forecast_strip: {
       ...D.forecast_strip,
       ...inherited,
@@ -266,5 +288,13 @@ export function resolveConfig(config: ClockWeatherCardConfig, hass: HomeAssistan
       attributeRequired: strip.attribute !== undefined && strip.hide_attribute !== true,
     },
     forecast_list: { ...D.forecast_list, ...inherited, weather_entity: config.entity, attribute_unit: null, font_size: null, gradient: DEFAULT_GRADIENT, ...list },
+    forecast_chart: {
+      ...D.forecast_chart,
+      round_temperatures: inherited.round_temperatures,
+      weather_entity: config.entity,
+      gradient: DEFAULT_GRADIENT,
+      ...chart,
+      monochrome: inherited.weather_icon_type === 'monochrome',
+    },
   }
 }

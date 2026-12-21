@@ -1,5 +1,6 @@
 {
   "sections": {
+    "forecast_chart": "Forecast chart",
     "header": "Header",
     "forecast_strip": "Forecast strip",
     "forecast_list": "Forecast list"
@@ -16,6 +17,12 @@
   "automatic": "Automatic",
   "entries": "entries",
   "fields": {
+    "hide_bar": "Hide bars",
+    "overnight_lows": "Overnight lows",
+    "beside_list": "Beside the forecast list",
+    "column": "Column",
+    "bottom_spacing": "Space below",
+    "hide_dividers": "Hide dividers",
     "entity": "Weather entity",
     "title": "Title",
     "sun_entity": "Sun entity",
@@ -57,6 +64,11 @@
     "text_color": "Text color"
   },
   "helpers": {
+    "hide_bar": "Shows each entry as \"low / high\" without a bar",
+    "overnight_lows": "Takes each day's high from its daytime forecast and its low from the night before. Needs a twice-daily forecast",
+    "beside_list": "Places the chart to the right of the forecast list, as tall as the list",
+    "column": "Rows with a higher column number are placed side by side to the right",
+    "bottom_spacing": "CSS length between the header and the sections below it, e.g. 3rem",
     "temperature": "Optional. Reads the current temperature from this sensor instead of the weather entity, e.g. a weather station or outdoor sensor",
     "sun_entity": "Decides between day and night icons",
     "time_zone": "Defaults to the time zone of Home Assistant",
@@ -97,6 +109,8 @@
     "pressure": "Pressure"
   },
   "segments": {
+    "wind": "Wind",
+    "temperature_trend": "Temperature trend",
     "time": "Time",
     "date": "Date",
     "weather": "Weather",
@@ -109,6 +123,8 @@
     "badge": "Badge"
   },
   "segment_hints": {
+    "wind": "Speed, gusts and direction",
+    "temperature_trend": "Rising, falling or stable",
     "time": "The current time",
     "date": "The current date",
     "weather": "Condition or any attribute",

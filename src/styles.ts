@@ -121,7 +121,8 @@ export default css`
   clock-weather-card-date-segment,
   clock-weather-card-weather-segment,
   clock-weather-card-entity-segment,
-  clock-weather-card-badge-segment {
+  clock-weather-card-badge-segment,
+  clock-weather-card-wind-segment {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

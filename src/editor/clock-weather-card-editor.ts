@@ -18,6 +18,7 @@ const SECTION_ICONS: Record<SectionKey, string> = {
   header: 'mdi:clock-time-four-outline',
   forecast_strip: 'mdi:view-column-outline',
   forecast_list: 'mdi:chart-gantt',
+  forecast_chart: 'mdi:chart-bar',
 }
 
 const GROUPS = ['appearance', 'region'] as const satisfies readonly CardGroup[]
@@ -77,11 +78,13 @@ export class ClockWeatherCardEditor extends LitElement {
 
   private _renderSection(key: SectionKey): TemplateResult {
     const section = (this._config!.sections?.[key] ?? {}) as Data
-    const hidden = section.hide === true
+    const defaults = DEFAULTS.sections[key]
+    // Sections hidden by default, like the chart, need an explicit hide: false to show.
+    const hiddenByDefault = defaults.hide
+    const hidden = (section.hide as boolean | undefined) ?? hiddenByDefault
     const open = this._openSection === key && !hidden
     const fields = SECTION_FIELDS[key]
     const path = ['sections', key]
-    const defaults = DEFAULTS.sections[key]
     return html`
       <div class="section ${hidden ? 'hidden' : ''} ${open ? 'open' : ''}" data-section=${key}>
         <div
@@ -101,7 +104,7 @@ export class ClockWeatherCardEditor extends LitElement {
             .checked=${!hidden}
             aria-label=${this.t('show_section')}
             @click=${(e: Event) => e.stopPropagation()}
-            @change=${(e: Event) => this._update(path, { hide: (e.target as HTMLInputElement).checked ? undefined : true })}
+            @change=${(e: Event) => this._update(path, { hide: (e.target as HTMLInputElement).checked === hiddenByDefault ? !hiddenByDefault : undefined })}
           ></ha-switch>
           <ha-icon class="chevron" icon="mdi:chevron-down"></ha-icon>
         </div>
@@ -145,6 +148,10 @@ export class ClockWeatherCardEditor extends LitElement {
       const types = [...new Set(rows.flatMap(r => r.segments.map(s => s.type)))].filter(t => t !== 'spacer' && t !== 'icon')
       return types.map(t => this.t(`segments.${t}`))
         .join(' · ')
+    }
+    if (key === 'forecast_chart') {
+      const count = (section.count as number | undefined) ?? DEFAULTS.sections.forecast_chart.count
+      return `${count} ${this.t('entries')}`
     }
     const defaults = DEFAULTS.sections[key]
     const type = (section.forecast_type as string | undefined) ?? defaults.forecast_type

@@ -392,6 +392,7 @@ sections:
 | `temperature_unit` | `celsius` \| `fahrenheit` | no | Home Assistant unit system | Unit all temperatures are shown in (header, forecast strip, forecast list). Values from the weather entity and from `entity` segments with a `°C`/`°F` unit are converted. When unset, falls back to the temperature unit of the Home Assistant unit system. |
 | `round_temperatures` | boolean | no | `true` | When `true`, temperatures are rounded to the nearest integer in every section. Set to `false` to show fractional values (if the weather provider has fractionals). Each section can override it with its own `round_temperatures`. |
 | `weather_animation` | boolean | no | `false` | When `true`, a physics animation of the current weather of `entity` plays behind the card's content: soft sun rays shining in from beyond the top left corner (`sunny` and `partlycloudy`, by day) or twinkling stars (at night), drifting clouds (`partlycloudy`, `cloudy`), fog banks (`fog`), rain that splashes off the card's bottom edge (`rainy`, heavier when `pouring`), lightning strikes (`lightning`, with rain for `lightning-rainy`), bouncing hailstones (`hail`), drifting snow (`snowy`, mixed with rain for `snowy-rainy`) and gusts (`windy`, `windy-variant`, `windy-exceptional`). `exceptional` has no animation. The entity's `wind_speed` slants the rain and pushes snow, clouds and gusts. Drawn on a canvas in the theme's text color; hidden when the device asks for reduced motion. |
+| `hide_dividers` | boolean | no | `false` | When `true`, the thin lines between the sections are not drawn. |
 | `tap_action` | object | no | `more-info` | [Action](https://www.home-assistant.io/dashboards/actions/) to run when the card is tapped, e.g. `navigate`, `url`, `more-info` (of `entity`) or `perform-action`. Set `action: none` to make the card not clickable. |
 | `additional_sensors` | object | no | - | Sensors that replace values of the weather entity. See [Additional Sensors Options](#additional-sensors-options). |
 | `sections` | object | no | - | Per-section configuration. See [Sections Options](#sections-options). |
@@ -409,7 +410,7 @@ additional_sensors:
 
 ### Sections Options
 
-Sections render top to bottom in the order `header`, `forecast_strip`, `forecast_list`.
+Sections render top to bottom in the order `header`, `forecast_strip`, `forecast_list`, `forecast_chart`.
 
 #### `header`
 
@@ -423,6 +424,7 @@ Renders the current-weather icon next to the configurable rows of segments (cloc
 | `weather_icon_size` | string | no | height of the rows, at least `9rem` | CSS length for the height of the large weather icon. It is not capped, so a large value leaves less width for the rows. Accepts `px`, `rem`, `em`, `vh`, `vw`, `%` (relative to half the card width). |
 | `round_temperatures` | boolean | no | top-level `round_temperatures` | When `true`, the temperatures of `weather` segments (`temperature`, `apparent_temperature`, `dew_point` and values with a `°C`/`°F` `unit_attribute`) are rounded to the nearest integer. The display precision of `additional_sensors.temperature` takes precedence when set. |
 | `rows` | list | no | See [Default Header Rows](#default-header-rows) | List of rows to display. See [Row Options](#row-options). |
+| `bottom_spacing` | string | no | none | CSS length of extra space between the header and the sections below it, e.g. `3rem`. Accepts `px`, `rem`, `em`, `vh`, `vw`, `%` (of the card width). |
 
 #### `forecast_strip`
 
@@ -479,6 +481,10 @@ In hourly mode, the first row is labeled "Now" and the others show the time (see
 | `attribute` | string | no | `temperature` | Forecast attribute shown in the list: `temperature` or any numeric forecast attribute (see [Forecast attributes](#forecast-attributes)). For any attribute other than `temperature`, each row shows a single value right of its bar, which runs from `0` to the row's value; all bars share one axis spanning `0` and every visible value. The current-temperature dot is only shown for `temperature`. |
 | `attribute_unit` | string | no | resolved unit (`temperature_unit` for `temperature`, see [Forecast attributes](#forecast-attributes)) | Unit shown after each value, overriding the resolved one. Values are not converted. Set to `""` to show no unit. |
 | `gradient` | map | no | built-in ramp (see below) | Map of value → hex (`#rgb`, `#rrggbb`) or `rgb()` color used to colorize the bars. For `temperature`, keys are in °C regardless of the weather entity's unit; for other attributes, keys are in the attribute's own unit. Colors are linearly interpolated between adjacent stops. |
+| `hide_bar` | boolean | no | `false` | Show each row as label, icon and `low / high` without a bar, e.g. next to the [`forecast_chart`](#forecast_chart). |
+| `overnight_lows` | boolean | no | `false` | Build each day from the twice-daily forecast: the high and condition of its daytime period and the low of the night before it. Once last night has left the forecast, today's low is the lowest temperature recorded since midnight (from `additional_sensors.temperature` if set, else the weather entity) or the current one. Only supported with `forecast_type: daily`; ignored with a warning when the entity has no twice-daily forecast. |
+
+With `weather_icon_type: monochrome`, the bars are outlined in the text color instead of filled with the gradient, so they stay crisp on e-ink and grayscale screens.
 
 The built-in gradient is:
 
@@ -491,6 +497,21 @@ gradient:
   30:  "#FF964F"  # orange
   40:  "#FFC09F"  # red-ish
 ```
+
+#### `forecast_chart`
+
+Renders a column per hour whose height follows the temperature, the temperature inside the top of the column and the hour below it. A quarter of the columns (at most 4) are past hours, taken from the Home Assistant recorder, followed by the current hour with the current temperature and the upcoming forecast hours. Past hours show `--` when the recorder has no data. Heights span at least 15 °F (about 8 °C), so a mild day doesn't look like a heat wave. Hidden by default.
+
+With `weather_icon_type: monochrome` the columns are black with white text, the current hour lighter; otherwise they are colored along `gradient`, the current hour darker.
+
+| Option | Type | Required | Default | Description |
+|--------|------|----------|---------|-------------|
+| `hide` | boolean | no | `true` | Hide the forecast chart section. Set to `false` to show it. |
+| `weather_entity` | string | no | top-level `entity` | Weather entity whose hourly forecast is charted. Falls back to the card's main `entity` when not set. |
+| `count` | number | no | `12` | Number of hours to show, past ones included. |
+| `beside_list` | boolean | no | `false` | Place the chart to the right of the `forecast_list`, as tall as the list. On a narrow card it wraps below the list. |
+| `round_temperatures` | boolean | no | top-level `round_temperatures` | When `true`, temperatures are rounded to the nearest integer. |
+| `gradient` | map | no | built-in ramp of `forecast_list` | Map of °C → hex (`#rgb`, `#rrggbb`) or `rgb()` color coloring the columns. Ignored with `weather_icon_type: monochrome`. |
 
 #### Forecast attributes
 
@@ -505,6 +526,7 @@ Each header row is a horizontal line of segments.
 | `segments` | list | **yes** | - | List of segments in this row |
 | `font_size` | string | no | inherited | CSS font-size (e.g. `14px`, `3rem`) |
 | `alignment` | `left` \| `center` \| `right` | no | start of the row | Horizontal position of the row's segments. Always refers to the physical side, also in right-to-left languages. Has no effect when the row contains a `spacer`. |
+| `column` | number | no | `1` | Column of the row. Rows with a higher column number sit side by side to the right of the others, and the columns spread across the width next to the weather icon. |
 
 ### Segment Types
 
@@ -628,6 +650,35 @@ A flexible spacer that fills the remaining horizontal space, pushing the segment
       attribute: temperature
     - type: spacer
     - type: weather
+```
+
+#### `wind`
+
+The wind speed, gust speed and direction of the weather entity, e.g. `5 / 12 mph NW`. Speeds are rounded to whole numbers. Gusts and direction are left out when the entity doesn't report them.
+
+| Option | Type | Required | Default | Description |
+|--------|------|----------|---------|-------------|
+| `type` | string | **yes** | - | `wind` |
+
+#### `temperature_trend`
+
+A thermometer showing whether the temperature is rising, falling or stable, as tall as the row's text. It compares the recorded temperature two hours ago (from the Home Assistant recorder) with the forecast two hours ahead, falling back to the current temperature for whichever is missing. Changes up to 0.5° (0.1° with `round_temperatures: false`) count as stable. Uses the header's `weather_icon_type`.
+
+| Option | Type | Required | Default | Description |
+|--------|------|----------|---------|-------------|
+| `type` | string | **yes** | - | `temperature_trend` |
+
+```yaml
+# A large temperature with its trend, the conditions in a second column
+- font_size: 6.5rem
+  segments:
+    - type: weather
+      attribute: temperature
+    - type: temperature_trend
+- column: 2
+  alignment: right
+  segments:
+    - type: wind
 ```
 
 ### Default Header Rows

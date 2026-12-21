@@ -1,18 +1,23 @@
 import '@/components/clock-weather-card-forecast-list-item'
 import '@/components/clock-weather-card-divider'
 
-import type { TemplateResult } from 'lit'
+import type { PropertyValues, TemplateResult } from 'lit'
 import { html } from 'lit'
+import { state } from 'lit/decorators.js'
 
 import AbstractForecastSection, { type ForecastRow } from '@/components/abstract-forecast-section'
 import hassService from '@/service/hass-service'
+import historyService from '@/service/history-service'
 import logger from '@/service/logger'
-import type { ForecastListItem, SectionForecastType } from '@/types'
+import type { ForecastListItem, SectionForecastType, TemperaturePoint, WeatherForecast } from '@/types'
+import { AsyncValue } from '@/utils/async-value'
 import { customElement } from '@/utils/custom-element'
 import { forecastAttributeValue, formatWithUnit, MISSING_VALUE } from '@/utils/forecast-attributes'
+import { ForecastFeed } from '@/utils/forecast-feed'
 import { gradientStopsForRange, normalizeGradient } from '@/utils/gradient'
 import { formatNumber } from '@/utils/number'
-import { toCelsius } from '@/utils/temperature'
+import { withOvernightLows } from '@/utils/overnight-lows'
+import { isTemperatureUnit, toCelsius } from '@/utils/temperature'
 
 // A CSS % height would resolve against the grid area, so a percentage is made relative to the row height.
 const toBarThicknessCss = (thickness: string): string => {
@@ -24,6 +29,25 @@ const toBarThicknessCss = (thickness: string): string => {
 
 @customElement('clock-weather-card-forecast-list')
 class ClockWeatherCardForecastList extends AbstractForecastSection {
+  @state() private twiceDaily: WeatherForecast[] = []
+  private readonly twiceDailyFeed = new ForecastFeed()
+  private readonly todayHistory = new AsyncValue<TemperaturePoint[]>(this)
+
+  public connectedCallback(): void {
+    super.connectedCallback()
+    this._followTwiceDaily()
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.twiceDailyFeed.close()
+  }
+
+  public willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed)
+    if (changed.has('config') || changed.has('hass')) this._followTwiceDaily()
+  }
+
   protected resolveForecastType(): SectionForecastType {
     return this.config.forecast_list.forecast_type
   }
@@ -39,8 +63,14 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
   protected renderSkeleton(): TemplateResult {
     return html`
       <clock-weather-card-divider></clock-weather-card-divider>
-      <div class="rows" aria-busy="true" style=${this._rowsStyle()}>
-        ${Array.from({ length: this.config.forecast_list.count }, () => html`
+      <div class=${this._rowsClass()} aria-busy="true" style=${this._rowsStyle()}>
+        ${Array.from({ length: this.config.forecast_list.count }, () => this.config.forecast_list.hide_bar
+    ? html`
+          <span class="skeleton skeleton--label"></span>
+          <span class="skeleton skeleton--icon"></span>
+          <span class="skeleton skeleton--temperatures"></span>
+        `
+    : html`
           <span class="skeleton skeleton--label"></span>
           <span class="skeleton skeleton--icon"></span>
           <span class="skeleton skeleton--temperature"></span>
@@ -52,7 +82,7 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
   }
 
   protected renderForecast(entityId: string, forecastType: SectionForecastType): TemplateResult {
-    const { gradient, animated_icons, weather_icon_type, attribute } = this.config.forecast_list
+    const { gradient, animated_icons, weather_icon_type, attribute, hide_bar } = this.config.forecast_list
     const bars = attribute === 'temperature'
       ? this._temperatureBars(entityId, forecastType)
       : this._attributeBars(attribute)
@@ -68,7 +98,7 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
 
     return html`
       <clock-weather-card-divider></clock-weather-card-divider>
-      <div class="rows" style=${this._rowsStyle()}>
+      <div class=${this._rowsClass()} style=${this._rowsStyle()}>
         ${bars.map(({ row, lowLabel, highLabel, span, current }) => {
     const item: ForecastListItem = {
       label: row.label,
@@ -76,6 +106,8 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
       isNight: row.isNight,
       animatedIcon: animated_icons,
       weatherIconType: weather_icon_type,
+      hideBar: hide_bar,
+      monochrome: weather_icon_type === 'monochrome',
       lowLabel,
       highLabel,
       barLowPercent: span ? percentFor(span.from) : 0,
@@ -90,6 +122,43 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
     `
   }
 
+  protected sourceForecasts(): WeatherForecast[] {
+    const { overnight_lows, weather_entity } = this.config.forecast_list
+    if (!overnight_lows) return this.forecasts
+    if (!hassService.supportsForecast(this.hass, weather_entity, 'twice_daily')) {
+      logger.warn(`"${weather_entity}" has no twice-daily forecast, ignoring sections.forecast_list.overnight_lows`)
+      return this.forecasts
+    }
+    const { timeZone, temperatureSensor, temperatureUnit } = this.config
+    // Forecasts are still in the unit of the weather entity here.
+    const entityUnit = hassService.getEntityAttributeString(this.hass, weather_entity, 'temperature_unit')
+    const unit = isTemperatureUnit(entityUnit) ? entityUnit : temperatureUnit
+    const now = this.currentDate
+    const source = temperatureSensor ?? weather_entity
+    const dayStart = now.startOf('day')
+    const hourStart = now.startOf('hour')
+    const history = this.todayHistory.get(`${source}|${hourStart.toMillis()}|${unit}`, () =>
+      historyService.temperatures(this.hass, source, dayStart, hourStart, unit)) ?? []
+    const current = hassService.getCurrentTemperature(this.hass, weather_entity, temperatureSensor, unit)
+    const measured = [...history.map(p => p.temperature), ...current === null ? [] : [current]]
+    const todayLow = measured.length > 0 ? Math.min(...measured) : null
+    return withOvernightLows(this.forecasts, this.twiceDaily, timeZone, todayLow, now.toISODate()!)
+  }
+
+  private _followTwiceDaily(): void {
+    if (!this.isConnected || !this.hass || !this.config) return
+    const { overnight_lows, weather_entity } = this.config.forecast_list
+    if (!overnight_lows) {
+      if (this.twiceDailyFeed.close()) this.twiceDaily = []
+      return
+    }
+    this.twiceDailyFeed.follow(this.hass, weather_entity, 'twice_daily', (forecasts) => { this.twiceDaily = forecasts })
+  }
+
+  private _rowsClass(): string {
+    return this.config.forecast_list.hide_bar ? 'rows rows--no-bar' : 'rows'
+  }
+
   private _rowsStyle(): string {
     const { row_height, bar_thickness, font_size } = this.config.forecast_list
     // Icons grow with a configured font size (2em of the text) but never shrink below row_height.
@@ -98,7 +167,7 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
   }
 
   private _temperatureBars(entityId: string, forecastType: SectionForecastType): ListBar[] {
-    const { count, round_temperatures, hide_current_temp_indicator, attribute_unit, time_pattern } = this.config.forecast_list
+    const { count, round_temperatures, hide_current_temp_indicator, attribute_unit, time_pattern, hide_bar } = this.config.forecast_list
     const { temperatureUnit, temperatureSensor } = this.config
     const currentTempRaw = hassService.getCurrentTemperature(this.hass, entityId, temperatureSensor, temperatureUnit)
     if (currentTempRaw === null && !hide_current_temp_indicator) {
@@ -115,7 +184,7 @@ class ClockWeatherCardForecastList extends AbstractForecastSection {
           : [row.forecast.templow ?? row.forecast.temperature, row.forecast.temperature])
           .filter((t): t is number => typeof t === 'number')
         // Some integrations leave today's forecasted `temperature` below the current value; keep the dot inside the bar.
-        if (!hourly && row.isCurrent && currentTempRaw !== null) tempValues.push(currentTempRaw)
+        if (!hourly && !hide_bar && row.isCurrent && currentTempRaw !== null) tempValues.push(currentTempRaw)
         if (tempValues.length === 0) return { row, lowLabel: MISSING_VALUE, highLabel: MISSING_VALUE, span: null, current: null }
         const lowRaw = Math.min(...tempValues)
         const highRaw = Math.max(...tempValues)

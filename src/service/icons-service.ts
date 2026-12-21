@@ -1,10 +1,12 @@
 import logger from '@/service/logger'
-import type { WeatherIconType } from '@/types'
+import type { TemperatureTrend, WeatherIconType } from '@/types'
+
+const TREND_ICON_FILE_NAMES: Record<TemperatureTrend, string> = { stable: 'thermometer', rising: 'thermometer-warmer', falling: 'thermometer-colder' }
 
 const MDI_WEATHER_STATES = new Set(['cloudy', 'fog', 'hail', 'lightning', 'lightning-rainy', 'pouring', 'rainy', 'snowy', 'snowy-rainy', 'windy', 'windy-variant'])
 
 // Only icons mapWeatherStateToIconFileName can return; each ships as a plain .svg file so the browser fetches it on demand.
-const iconUrls = import.meta.glob('/node_modules/@meteocons/{svg,svg-static}/{fill,flat,line,monochrome}/{clear-day,clear-night,partly-cloudy-day,partly-cloudy-night,cloudy,fog-day,fog-night,hail,not-available,thunderstorms,thunderstorms-rain,rain,extreme-rain,raindrop,raindrops,snow,sleet,wind,wind-alert,weather-alert,sunrise,sunset}.svg', {
+const iconUrls = import.meta.glob('/node_modules/@meteocons/{svg,svg-static}/{fill,flat,line,monochrome}/{clear-day,clear-night,partly-cloudy-day,partly-cloudy-night,cloudy,fog-day,fog-night,hail,not-available,thunderstorms,thunderstorms-rain,rain,extreme-rain,raindrop,raindrops,snow,sleet,wind,wind-alert,weather-alert,sunrise,sunset,thermometer,thermometer-warmer,thermometer-colder}.svg', {
   query: '?url&no-inline',
   import: 'default',
   eager: true
@@ -16,6 +18,11 @@ class IconsService {
     const lookup = (pkg: string): string | undefined => iconUrls[`/node_modules/@meteocons/${pkg}/${type}/${iconFileName}.svg`]
     const url = (animated && lookup('svg')) || lookup('svg-static')
     // Dev mode yields a root-relative path that must resolve against the dev server, not the Home Assistant page.
+    return url && import.meta.env.DEV ? new URL(url, import.meta.url).href : url
+  }
+
+  public getTemperatureTrendIcon(type: WeatherIconType, trend: TemperatureTrend): string | undefined {
+    const url = iconUrls[`/node_modules/@meteocons/svg-static/${type}/${TREND_ICON_FILE_NAMES[trend]}.svg`]
     return url && import.meta.env.DEV ? new URL(url, import.meta.url).href : url
   }
 

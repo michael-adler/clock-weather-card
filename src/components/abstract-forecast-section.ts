@@ -3,7 +3,6 @@ import '@/components/clock-weather-card-error'
 
 import { consume } from '@lit/context'
 import type { HomeAssistant } from 'custom-card-helpers'
-import type { HassEntityState } from 'home-assistant-js-websocket/dist/types.js'
 import type { PropertyValues, TemplateResult } from 'lit'
 import { html } from 'lit'
 import { property, state } from 'lit/decorators.js'
@@ -11,13 +10,13 @@ import { DateTime } from 'luxon'
 
 import AbstractClockWeatherCardComponent from '@/components/abstract-clock-weather-card-components'
 import { configContext, hassContext } from '@/context'
-import forecastSubscriptionService from '@/service/forecast-subscription-service'
 import hassService from '@/service/hass-service'
 import logger from '@/service/logger'
 import translationsService from '@/service/translations-service'
 import type { ForecastType, ResolvedConfig, SectionForecastType, WeatherForecast } from '@/types'
 import { forecastAttributeNotFound, forecastNotSupported } from '@/utils/errors'
 import { mergeHourly, mergeTwiceDaily } from '@/utils/forecast-aggregation'
+import { ForecastFeed } from '@/utils/forecast-feed'
 import { minuteChanged } from '@/utils/luxon'
 import { convertTemperature } from '@/utils/temperature'
 
@@ -38,9 +37,7 @@ abstract class AbstractForecastSection extends AbstractClockWeatherCardComponent
   // Reflected so e2e tests can wait for the first forecast payload.
   @property({ type: Boolean, reflect: true, attribute: 'data-loaded' }) private _loaded = false
 
-  private unsubscribe: (() => void) | null = null
-  private subscribedKey: string | null = null
-  private failedEntityState: HassEntityState | null = null
+  private readonly feed = new ForecastFeed()
 
   protected abstract resolveForecastType(): SectionForecastType
   protected abstract resolveEntityId(): string
@@ -69,7 +66,7 @@ abstract class AbstractForecastSection extends AbstractClockWeatherCardComponent
 
   public disconnectedCallback(): void {
     super.disconnectedCallback()
-    this._unsubscribe()
+    this.feed.close()
   }
 
   public willUpdate(changed: PropertyValues): void {
@@ -78,19 +75,25 @@ abstract class AbstractForecastSection extends AbstractClockWeatherCardComponent
     }
   }
 
+  /** The forecasts rows are built from, in the unit of the weather entity. */
+  protected sourceForecasts(): WeatherForecast[] {
+    return this.forecasts
+  }
+
   /** Hourly: the entry at or before now ("Now") plus upcoming hours. Daily: today ("Today") onwards. Temperatures are in the configured unit. */
   protected visibleRows(count: number, timePattern: string, labelToday = true): ForecastRow[] {
     const now = this.currentDate
     const { locale, timeZone, sun_entity, temperatureUnit } = this.config
     const sourceUnit = hassService.getEntityAttributeString(this.hass, this.resolveEntityId(), 'temperature_unit')
     const convert = (t: number): number => convertTemperature(t, sourceUnit, temperatureUnit)
-    const timed = this.forecasts.map(forecast => ({
-      forecast: Object.fromEntries(Object.entries(forecast)
-        .map(([key, value]) => [key, typeof value === 'number' && (key === 'templow' || hassService.isWeatherTemperatureAttribute(key)) ? convert(value) : value])) as unknown as WeatherForecast,
-      at: DateTime.fromISO(forecast.datetime)
-        .setLocale(locale)
-        .setZone(timeZone),
-    }))
+    const timed = this.sourceForecasts()
+      .map(forecast => ({
+        forecast: Object.fromEntries(Object.entries(forecast)
+          .map(([key, value]) => [key, typeof value === 'number' && (key === 'templow' || hassService.isWeatherTemperatureAttribute(key)) ? convert(value) : value])) as unknown as WeatherForecast,
+        at: DateTime.fromISO(forecast.datetime)
+          .setLocale(locale)
+          .setZone(timeZone),
+      }))
     const warnIfNoRows = (rowCount: number): void => {
       if (rowCount > 0 || timed.length === 0) return
       logger.warn(`No current or upcoming ${this.resolveForecastType()} forecast entries for "${this.resolveEntityId()}"`)
@@ -159,10 +162,7 @@ abstract class AbstractForecastSection extends AbstractClockWeatherCardComponent
 
     if (!sourceType) {
       logger.debug(`"${entityId}" does not support ${forecastType} forecasts, skipping subscription`)
-      if (this.unsubscribe) {
-        this._unsubscribe()
-        this.forecasts = []
-      }
+      if (this.feed.close()) this.forecasts = []
       this._loaded = true
       return
     }
@@ -170,22 +170,18 @@ abstract class AbstractForecastSection extends AbstractClockWeatherCardComponent
     const { timeZone } = this.config
     // Hourly entries are grouped into days in the configured time zone, so a zone change must re-aggregate them.
     const key = `${entityId}|${sourceType}|${timeZone}`
-    // A failed subscription is retried once the entity's state changes, e.g. when its integration finished loading.
-    if (this.unsubscribe && this.subscribedKey === key && (!this.failedEntityState || this.failedEntityState === this.hass.states[entityId])) return
+    if (this.feed.isOpen(this.hass, entityId, key)) return
 
-    this._unsubscribe()
     this.forecasts = []
     this._loaded = false
-    this.unsubscribe = forecastSubscriptionService.subscribe(this.hass, entityId, sourceType, received => {
+    this.feed.open(this.hass, entityId, sourceType, key, received => {
       const forecasts = received && this._toSectionForecasts(received, sourceType, forecastType, timeZone)
       if (forecasts) logger.debug(`Received ${forecasts.length} ${forecastType} forecast entries`, entityId)
-      else this.failedEntityState = this.hass.states[entityId]
       forecasts?.filter(f => typeof f.temperature !== 'number' || typeof f.condition !== 'string')
         .forEach(f => logger.warn(`${forecastType} forecast entry of "${entityId}" at ${f.datetime} has no temperature or condition`))
       this.forecasts = forecasts ?? []
       this._loaded = true
     })
-    this.subscribedKey = key
   }
 
   // Some providers offer no daily forecast, but a twice-daily or hourly one that merges into it.
@@ -199,13 +195,6 @@ abstract class AbstractForecastSection extends AbstractClockWeatherCardComponent
     if (sourceType === forecastType) return received
     if (sourceType === 'twice_daily') return mergeTwiceDaily(received)
     return mergeHourly(received, timeZone)
-  }
-
-  private _unsubscribe(): void {
-    this.unsubscribe?.()
-    this.unsubscribe = null
-    this.subscribedKey = null
-    this.failedEntityState = null
   }
 }
 

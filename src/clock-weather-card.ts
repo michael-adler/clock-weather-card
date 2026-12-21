@@ -2,6 +2,8 @@ import '@/components/clock-weather-card-error'
 import '@/components/clock-weather-card-header'
 import '@/components/clock-weather-card-forecast-strip'
 import '@/components/clock-weather-card-forecast-list'
+import '@/components/clock-weather-card-forecast-chart'
+import '@/components/clock-weather-card-divider'
 import '@/components/clock-weather-card-weather-animation'
 
 import { provide } from '@lit/context'
@@ -13,6 +15,7 @@ import { property, state } from 'lit/decorators.js'
 import { DateTime } from 'luxon'
 
 import { configContext, hassContext } from '@/context'
+import forkStyles from '@/fork-styles'
 import hassService from '@/service/hass-service'
 import logger from '@/service/logger'
 import styles from '@/styles'
@@ -72,12 +75,12 @@ export class ClockWeatherCard extends LitElement {
       `
     }
 
-    const { title, header, forecast_strip, forecast_list, entity, sun_entity, weather_animation } = this.resolved
+    const { title, header, forecast_strip, forecast_list, forecast_chart, entity, sun_entity, weather_animation, hide_dividers } = this.resolved
     const clickable = this.tapAction.action !== 'none'
     const effects = weather_animation ? effectsFor(hassService.getEntityState(this.hass, entity), hassService.isNight(this.hass, sun_entity)) : undefined
     return html`
       <ha-card
-        class=${clickable ? 'clickable' : ''}
+        class=${[clickable ? 'clickable' : '', hide_dividers ? 'no-dividers' : ''].join(' ')}
         role=${clickable ? 'button' : nothing}
         tabindex=${clickable ? 0 : nothing}
         @click=${clickable ? this.handleTap : nothing}
@@ -97,8 +100,19 @@ export class ClockWeatherCard extends LitElement {
           ${forecast_strip.hide ? '' : html`
             <clock-weather-card-forecast-strip .currentDate=${this.currentDate}></clock-weather-card-forecast-strip>
           `}
-          ${forecast_list.hide ? '' : html`
-            <clock-weather-card-forecast-list .currentDate=${this.currentDate}></clock-weather-card-forecast-list>
+          ${forecast_chart.beside_list && !forecast_list.hide && !forecast_chart.hide ? html`
+            <clock-weather-card-divider></clock-weather-card-divider>
+            <div class="forecast-beside">
+              <clock-weather-card-forecast-list .currentDate=${this.currentDate}></clock-weather-card-forecast-list>
+              <clock-weather-card-forecast-chart .currentDate=${this.currentDate}></clock-weather-card-forecast-chart>
+            </div>
+          ` : html`
+            ${forecast_list.hide ? '' : html`
+              <clock-weather-card-forecast-list .currentDate=${this.currentDate}></clock-weather-card-forecast-list>
+            `}
+            ${forecast_chart.hide ? '' : html`
+              <clock-weather-card-forecast-chart .currentDate=${this.currentDate}></clock-weather-card-forecast-chart>
+            `}
           `}
         </div>
       </ha-card>
@@ -187,9 +201,9 @@ export class ClockWeatherCard extends LitElement {
     if (!prev || !this.resolved) return true
     if (prev.connection !== next.connection || prev.config !== next.config || prev.language !== next.language || prev.locale !== next.locale) return true
 
-    const { entity, sun_entity, temperatureSensor, forecast_strip, forecast_list, header } = this.resolved
+    const { entity, sun_entity, temperatureSensor, forecast_strip, forecast_list, forecast_chart, header } = this.resolved
     const segmentEntities = header.rows.flatMap(row => row.segments.map(seg => 'entity_id' in seg ? seg.entity_id : undefined))
-    const watched = [entity, sun_entity, temperatureSensor, forecast_strip.weather_entity, forecast_list.weather_entity, ...segmentEntities]
+    const watched = [entity, sun_entity, temperatureSensor, forecast_strip.weather_entity, forecast_list.weather_entity, forecast_chart.weather_entity, ...segmentEntities]
       .filter(id => id != null)
 
     const stateChanged = (id: string): boolean => prev.states[id] !== next.states[id]
@@ -227,6 +241,6 @@ export class ClockWeatherCard extends LitElement {
   }
 
   public static get styles (): CSSResultGroup {
-    return styles
+    return [styles, forkStyles]
   }
 }

@@ -1,4 +1,5 @@
 import type { ResolvedConfig } from '@/types'
+import { rowsByColumn } from '@/utils/header-rows'
 
 const CARD_SIZE_UNIT_PX = 50
 const PADDING_PX = 36
@@ -8,6 +9,7 @@ const HEADER_ROW_PX = 17
 const FORECAST_STRIP_PX = 88
 
 const FORECAST_LIST_ROW_PX = 28
+const FORECAST_CHART_PX = 140
 
 // Home Assistant's root font size.
 const REM_PX = 14
@@ -24,12 +26,17 @@ const listRowPx = ({ row_height, font_size }: ResolvedConfig['forecast_list']): 
 )
 
 // shortcut: estimates from config instead of measuring, since HA asks before the card has rendered.
-export const estimateCardSize = ({ title, header, forecast_strip, forecast_list }: ResolvedConfig): number => {
-  const rowsPx = header.rows.reduce((sum, row) => sum + (cssLengthToPx(row.font_size) ?? HEADER_ROW_PX), 0)
+export const estimateCardSize = ({ title, header, forecast_strip, forecast_list, forecast_chart }: ResolvedConfig): number => {
+  // Rows in further columns sit beside the first column's, so the tallest column counts.
+  const rowsPx = Math.max(...rowsByColumn(header.rows)
+    .map(rows => rows.reduce((sum, row) => sum + (cssLengthToPx(row.font_size) ?? HEADER_ROW_PX), 0)))
+  const listPx = forecast_list.hide ? 0 : forecast_list.count * listRowPx(forecast_list)
+  const chartPx = forecast_chart.hide ? 0 : FORECAST_CHART_PX
   const px = PADDING_PX
     + (title ? TITLE_PX : 0)
-    + (header.hide ? 0 : Math.max(HEADER_MIN_PX, rowsPx))
+    + (header.hide ? 0 : Math.max(HEADER_MIN_PX, rowsPx) + (cssLengthToPx(header.bottom_spacing ?? undefined) ?? 0))
     + (forecast_strip.hide ? 0 : FORECAST_STRIP_PX * (cssLengthToPx(forecast_strip.font_size ?? undefined) ?? REM_PX) / REM_PX)
-    + (forecast_list.hide ? 0 : forecast_list.count * listRowPx(forecast_list))
+    // Beside the list, the chart stretches to the list's height.
+    + (forecast_chart.beside_list && listPx > 0 ? listPx : listPx + chartPx)
   return Math.round(px / CARD_SIZE_UNIT_PX)
 }

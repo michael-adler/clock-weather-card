@@ -7,7 +7,7 @@ import { ROW_ALIGNMENTS, SECTION_FORECAST_TYPES, TEMPERATURE_UNIT_SYMBOLS, WEATH
 import { DEFAULT_TAP_ACTION, defaultAttributeColor, DEFAULTS } from '@/utils/config'
 import { DEFAULT_DATE_PATTERN, DEFAULT_TIME_PATTERN } from '@/utils/luxon'
 
-export type SectionKey = 'header' | 'forecast_strip' | 'forecast_list'
+export type SectionKey = 'header' | 'forecast_strip' | 'forecast_list' | 'forecast_chart'
 export type CardGroup = 'essentials' | 'appearance' | 'interaction' | 'region'
 type Data = Record<string, unknown>
 
@@ -86,6 +86,7 @@ export const CARD_FIELDS: EditorField[] = [
   { name: 'temperature_unit', selector: { select: { mode: 'box', options: Object.keys(TEMPERATURE_UNIT_SYMBOLS) } }, default: temperatureUnitOf, group: 'appearance' },
   { name: 'round_temperatures', selector: bool, group: 'appearance' },
   { name: 'weather_animation', selector: bool, group: 'appearance' },
+  { name: 'hide_dividers', selector: bool, group: 'appearance' },
   { name: 'tap_action', selector: { ui_action: { default_action: DEFAULT_TAP_ACTION.action } }, group: 'interaction' },
   { name: 'locale', selector: ({ hass }: FormContext) => ({ select: { custom_value: true, options: localeOptions(hass) } }), default: ({ hass }: FormContext) => hassService.getLocale(hass), group: 'region' },
   { name: 'time_zone', selector: { select: { custom_value: true, options: TIME_ZONES } }, default: ({ hass }: FormContext) => hassService.getTimeZone(hass), group: 'region' },
@@ -112,6 +113,7 @@ export const SECTION_FIELDS: Record<SectionKey, EditorField[]> = {
     { name: 'hide', control: 'section-toggle' },
     { name: 'rows', control: 'rows' },
     { name: 'weather_icon_size', ...slider(4, 20, 0.5, 'rem') },
+    { name: 'bottom_spacing', ...slider(0, 20, 0.25, 'rem') },
     { name: 'animated_icons', selector: bool },
     ...overrides,
   ],
@@ -142,9 +144,19 @@ export const SECTION_FIELDS: Record<SectionKey, EditorField[]> = {
     { name: 'animated_icons', selector: bool },
     { name: 'gradient', control: 'gradient', advanced: true },
     { name: 'attribute_unit', selector: unitSelector, allowEmpty: true, advanced: true },
-    { name: 'hide_current_temp_indicator', selector: bool, advanced: true, visible: d => d.attribute === 'temperature' },
+    { name: 'hide_current_temp_indicator', selector: bool, advanced: true, visible: d => d.attribute === 'temperature' && d.hide_bar !== true },
+    { name: 'hide_bar', selector: bool, advanced: true },
+    { name: 'overnight_lows', selector: bool, advanced: true, visible: d => d.forecast_type === 'daily' && d.attribute === 'temperature' },
     ...forecastSource,
     ...overrides,
+  ],
+  forecast_chart: [
+    { name: 'hide', control: 'section-toggle' },
+    { name: 'count', selector: { number: { min: 1, mode: 'box', step: 1 } } },
+    { name: 'beside_list', selector: bool },
+    { name: 'gradient', control: 'gradient', advanced: true },
+    { name: 'weather_entity', selector: { entity: { domain: 'weather' } }, default: ({ config }: FormContext) => config.entity, advanced: true },
+    { name: 'round_temperatures', ...inheritedRounding },
   ],
 }
 
@@ -152,6 +164,7 @@ export const ROW_FIELDS: EditorField[] = [
   { name: 'segments', control: 'segments' },
   { name: 'alignment', selector: { select: { mode: 'box', options: ROW_ALIGNMENTS } }, default: () => document.dir === 'rtl' ? 'right' : 'left' },
   { name: 'font_size', ...slider(0.5, 8, 0.25, 'rem') },
+  { name: 'column', selector: { number: { min: 1, mode: 'box', step: 1 } }, default: 1 },
 ]
 
 // Empty means the automatic unit; "No unit" sets show_unit: false.
@@ -185,6 +198,8 @@ export const SEGMENT_FIELDS: { [T in SegmentConfig['type']]: EditorField[] } = {
   text: [{ name: 'text', selector: text, required: true }],
   template: [{ name: 'template', selector: { template: {} }, required: true }],
   spacer: [],
+  wind: [],
+  temperature_trend: [],
 }
 
 export const SEGMENT_ICONS: { [T in SegmentConfig['type']]: string } = {
@@ -198,6 +213,8 @@ export const SEGMENT_ICONS: { [T in SegmentConfig['type']]: string } = {
   text: 'mdi:format-text',
   template: 'mdi:code-braces',
   spacer: 'mdi:arrow-expand-horizontal',
+  wind: 'mdi:weather-windy',
+  temperature_trend: 'mdi:thermometer-chevron-up',
 }
 
 // The options a field sets, including the one its "none" choice sets.

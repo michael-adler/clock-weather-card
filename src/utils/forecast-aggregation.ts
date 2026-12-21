@@ -2,7 +2,7 @@ import { DateTime } from 'luxon'
 
 import type { WeatherForecast } from '@/types'
 
-type AggregatableForecast = WeatherForecast & { is_daytime?: boolean | null, precipitation?: number | null }
+export type AggregatableForecast = WeatherForecast & { is_daytime?: boolean | null, precipitation?: number | null }
 
 const numbers = (values: unknown[]): number[] => values.filter(v => typeof v === 'number')
 

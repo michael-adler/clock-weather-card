@@ -3,11 +3,13 @@ import '@/components/segments/clock-weather-card-date-segment'
 import '@/components/segments/clock-weather-card-entity-segment'
 import '@/components/segments/clock-weather-card-icon-segment'
 import '@/components/segments/clock-weather-card-spacer-segment'
+import '@/components/segments/clock-weather-card-temperature-trend-segment'
 import '@/components/segments/clock-weather-card-template-segment'
 import '@/components/segments/clock-weather-card-text-segment'
 import '@/components/segments/clock-weather-card-time-segment'
 import '@/components/segments/clock-weather-card-weather-icon-segment'
 import '@/components/segments/clock-weather-card-weather-segment'
+import '@/components/segments/clock-weather-card-wind-segment'
 
 import type { TemplateResult } from 'lit'
 import { html } from 'lit'
@@ -83,6 +85,12 @@ class ClockWeatherCardHeaderDetailsRow extends AbstractClockWeatherCardComponent
         ></clock-weather-card-template-segment>`
     case 'spacer':
       return html`<clock-weather-card-spacer-segment></clock-weather-card-spacer-segment>`
+    case 'wind':
+      return html`<clock-weather-card-wind-segment></clock-weather-card-wind-segment>`
+    case 'temperature_trend':
+      return html`<clock-weather-card-temperature-trend-segment
+          .currentDate=${this.currentDate}
+        ></clock-weather-card-temperature-trend-segment>`
     }
   }
 }

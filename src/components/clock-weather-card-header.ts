@@ -3,7 +3,7 @@ import '@/components/clock-weather-card-header-details'
 
 import { consume } from '@lit/context'
 import type { HomeAssistant } from 'custom-card-helpers'
-import type { TemplateResult } from 'lit'
+import type { PropertyValues, TemplateResult } from 'lit'
 import { html, nothing } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { ref } from 'lit/directives/ref.js'
@@ -14,6 +14,7 @@ import { configContext, hassContext } from '@/context'
 import hassService from '@/service/hass-service'
 import type { ResolvedConfig } from '@/types'
 import { customElement } from '@/utils/custom-element'
+import { rowsByColumn } from '@/utils/header-rows'
 
 @customElement('clock-weather-card-header')
 class ClockWeatherCardHeader extends AbstractClockWeatherCardComponent {
@@ -27,6 +28,13 @@ class ClockWeatherCardHeader extends AbstractClockWeatherCardComponent {
   private observeDetails = (details?: Element): void => {
     this.resizeObserver.disconnect()
     if (details) this.resizeObserver.observe(details)
+  }
+
+  // Side-by-side columns of rows take all the width next to the icon.
+  public willUpdate (changed: PropertyValues): void {
+    if (!changed.has('config')) return
+    this.toggleAttribute('columns', rowsByColumn(this.config.header.rows).length > 1)
+    this.style.marginBottom = this.config.header.bottom_spacing ?? ''
   }
 
   public render (): TemplateResult {

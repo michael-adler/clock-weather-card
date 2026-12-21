@@ -80,6 +80,14 @@ export interface SpacerSegmentConfig {
   type: 'spacer'
 }
 
+export interface WindSegmentConfig {
+  type: 'wind'
+}
+
+export interface TemperatureTrendSegmentConfig {
+  type: 'temperature_trend'
+}
+
 export type SegmentConfig =
   | TimeSegmentConfig
   | DateSegmentConfig
@@ -91,8 +99,10 @@ export type SegmentConfig =
   | TextSegmentConfig
   | TemplateSegmentConfig
   | SpacerSegmentConfig
+  | WindSegmentConfig
+  | TemperatureTrendSegmentConfig
 
-export const SEGMENT_TYPES = ['time', 'date', 'weather', 'entity', 'badge', 'icon', 'weather_icon', 'text', 'template', 'spacer'] as const satisfies readonly SegmentConfig['type'][]
+export const SEGMENT_TYPES = ['time', 'date', 'weather', 'entity', 'badge', 'icon', 'weather_icon', 'text', 'template', 'spacer', 'wind', 'temperature_trend'] as const satisfies readonly SegmentConfig['type'][]
 
 export const ROW_ALIGNMENTS = ['left', 'center', 'right'] as const
 
@@ -100,6 +110,7 @@ export interface RowConfig {
   segments: SegmentConfig[]
   font_size?: string
   alignment?: typeof ROW_ALIGNMENTS[number]
+  column?: number
 }
 
 // Card configs
@@ -113,6 +124,7 @@ export interface ClockWeatherCardConfig extends LovelaceCardConfig {
   temperature_unit?: TemperatureUnitOption
   round_temperatures?: boolean
   weather_animation?: boolean
+  hide_dividers?: boolean
   tap_action?: ActionConfig
   additional_sensors?: {
     temperature?: string
@@ -125,6 +137,7 @@ export interface ClockWeatherCardConfig extends LovelaceCardConfig {
       weather_icon_size?: string
       round_temperatures?: boolean
       rows?: RowConfig[]
+      bottom_spacing?: string
     }
     forecast_strip?: {
       hide?: boolean
@@ -159,6 +172,16 @@ export interface ClockWeatherCardConfig extends LovelaceCardConfig {
       attribute?: string
       attribute_unit?: string
       gradient?: Record<number, string>
+      hide_bar?: boolean
+      overnight_lows?: boolean
+    }
+    forecast_chart?: {
+      hide?: boolean
+      weather_entity?: string
+      count?: number
+      round_temperatures?: boolean
+      beside_list?: boolean
+      gradient?: Record<number, string>
     }
   }
 }
@@ -166,9 +189,11 @@ export interface ClockWeatherCardConfig extends LovelaceCardConfig {
 type SectionsConfig = Required<NonNullable<ClockWeatherCardConfig['sections']>>
 type Resolved<T, Nullable extends keyof T = never> = { [K in keyof T]-?: Exclude<T[K], undefined> | (K extends Nullable ? null : never) }
 
-export type ResolvedHeaderConfig = Resolved<SectionsConfig['header'], 'weather_icon_size'>
+export type ResolvedHeaderConfig = Resolved<SectionsConfig['header'], 'weather_icon_size' | 'bottom_spacing'>
 export type ResolvedForecastStripConfig = Resolved<SectionsConfig['forecast_strip'], 'attribute_icon' | 'attribute_color' | 'attribute_unit' | 'font_size'> & { attributeRequired: boolean }
 export type ResolvedForecastListConfig = Resolved<SectionsConfig['forecast_list'], 'attribute_unit' | 'font_size'>
+// The chart has no icons, but monochrome icons switch it to black bars as well.
+export type ResolvedForecastChartConfig = Resolved<SectionsConfig['forecast_chart']> & { monochrome: boolean }
 
 export interface ResolvedConfig {
   entity: string
@@ -180,9 +205,11 @@ export interface ResolvedConfig {
   temperatureUnit: TemperatureUnit
   temperatureSensor: string | null
   weather_animation: boolean
+  hide_dividers: boolean
   header: ResolvedHeaderConfig
   forecast_strip: ResolvedForecastStripConfig
   forecast_list: ResolvedForecastListConfig
+  forecast_chart: ResolvedForecastChartConfig
 }
 
 export const enum WeatherEntityFeature {
@@ -231,6 +258,8 @@ export interface ForecastListItem {
   isNight: boolean
   animatedIcon: boolean
   weatherIconType: WeatherIconType
+  hideBar: boolean
+  monochrome: boolean
   lowLabel: string | null
   highLabel: string | null
   barLowPercent: number
@@ -262,6 +291,24 @@ export interface SunEntity extends HassEntityState {
 
 export const WEATHER_ICON_TYPES = ['fill', 'flat', 'line', 'monochrome'] as const
 export type WeatherIconType = typeof WEATHER_ICON_TYPES[number]
+
+export const TEMPERATURE_TRENDS = ['stable', 'rising', 'falling'] as const
+export type TemperatureTrend = typeof TEMPERATURE_TRENDS[number]
+
+export interface TemperaturePoint {
+  // Epoch milliseconds.
+  at: number
+  temperature: number
+}
+
+export interface ForecastChartColumn {
+  label: string
+  temperature: string
+  heightPercent: number
+  isCurrent: boolean
+  color: string
+  textColor: string
+}
 
 export interface ClockHandle {
   stop: () => void
