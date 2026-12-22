@@ -103,6 +103,7 @@ describe('resolveConfig', () => {
           count: 12,
           round_temperatures: true,
           beside_list: false,
+          font_size: null,
           gradient: DEFAULT_GRADIENT,
           monochrome: false,
         },

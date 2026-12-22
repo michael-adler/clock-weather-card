@@ -23,15 +23,16 @@ describe('resolveConfig with fork options', () => {
     const resolved = resolveConfig(config({
       weather_icon_type: 'monochrome',
       round_temperatures: false,
-      sections: { forecast_chart: { hide: false, count: 11, beside_list: true, weather_entity: 'weather.list', round_temperatures: true } },
+      sections: { forecast_chart: { hide: false, count: 11, beside_list: true, weather_entity: 'weather.list', round_temperatures: true, font_size: '1.5rem' } },
     }), hass)
 
     expect(resolved.forecast_chart)
-      .toEqual({ hide: false, count: 11, beside_list: true, weather_entity: 'weather.list', round_temperatures: true, gradient: DEFAULT_GRADIENT, monochrome: true })
+      .toEqual({ hide: false, count: 11, beside_list: true, weather_entity: 'weather.list', round_temperatures: true, font_size: '1.5rem', gradient: DEFAULT_GRADIENT, monochrome: true })
   })
 
   it.each([
     [{ forecast_chart: { count: 0 } }, 'sections.forecast_chart.count'],
+    [{ forecast_chart: { font_size: 'big' } }, 'sections.forecast_chart.font_size'],
     [{ forecast_chart: { beside_list: 'yes' } }, 'sections.forecast_chart.beside_list'],
     [{ forecast_chart: { weather_entity: 'weather.missing' } }, 'weather.missing'],
     [{ forecast_chart: { gradient: { 0: 'blue' } } }, 'sections.forecast_chart.gradient'],

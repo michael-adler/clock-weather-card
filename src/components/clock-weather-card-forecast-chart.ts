@@ -36,7 +36,7 @@ class ClockWeatherCardForecastChart extends AbstractForecastSection {
   protected renderSkeleton(): TemplateResult {
     return html`
       <clock-weather-card-divider></clock-weather-card-divider>
-      <div class="chart" aria-busy="true">
+      <div class="chart" aria-busy="true" style=${this._chartStyle()}>
         ${Array.from({ length: this.config.forecast_chart.count }, () => html`
           <div class="column">
             <div class="plot"><span class="skeleton skeleton--bar"></span></div>
@@ -81,7 +81,7 @@ class ClockWeatherCardForecastChart extends AbstractForecastSection {
 
     return html`
       <clock-weather-card-divider></clock-weather-card-divider>
-      <div class="chart">
+      <div class="chart" style=${this._chartStyle()}>
         ${columns.map(column => html`
           <div class="column ${column.isCurrent ? 'column--current' : ''}">
             <div class="plot">
@@ -94,6 +94,11 @@ class ClockWeatherCardForecastChart extends AbstractForecastSection {
         `)}
       </div>
     `
+  }
+
+  private _chartStyle(): string {
+    const { font_size } = this.config.forecast_chart
+    return font_size ? `font-size: ${font_size}` : ''
   }
 }
 

@@ -181,6 +181,7 @@ export interface ClockWeatherCardConfig extends LovelaceCardConfig {
       count?: number
       round_temperatures?: boolean
       beside_list?: boolean
+      font_size?: string
       gradient?: Record<number, string>
     }
   }
@@ -193,7 +194,7 @@ export type ResolvedHeaderConfig = Resolved<SectionsConfig['header'], 'weather_i
 export type ResolvedForecastStripConfig = Resolved<SectionsConfig['forecast_strip'], 'attribute_icon' | 'attribute_color' | 'attribute_unit' | 'font_size'> & { attributeRequired: boolean }
 export type ResolvedForecastListConfig = Resolved<SectionsConfig['forecast_list'], 'attribute_unit' | 'font_size'>
 // The chart has no icons, but monochrome icons switch it to black bars as well.
-export type ResolvedForecastChartConfig = Resolved<SectionsConfig['forecast_chart']> & { monochrome: boolean }
+export type ResolvedForecastChartConfig = Resolved<SectionsConfig['forecast_chart'], 'font_size'> & { monochrome: boolean }
 
 export interface ResolvedConfig {
   entity: string

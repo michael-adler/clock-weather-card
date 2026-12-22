@@ -119,6 +119,7 @@ function validateConfig(config: ClockWeatherCardConfig, hass: HomeAssistant): vo
   assertBoolean('sections.forecast_chart.round_temperatures', chart?.round_temperatures)
   assertBoolean('sections.forecast_chart.beside_list', chart?.beside_list)
   assertPositiveInteger('sections.forecast_chart.count', chart?.count)
+  assertCssLength('sections.forecast_chart.font_size', chart?.font_size)
   if (chart?.gradient !== undefined) assertColorMap('sections.forecast_chart.gradient', chart.gradient)
 
   assertEntityExists(config.entity)
@@ -292,6 +293,7 @@ export function resolveConfig(config: ClockWeatherCardConfig, hass: HomeAssistan
       ...D.forecast_chart,
       round_temperatures: inherited.round_temperatures,
       weather_entity: config.entity,
+      font_size: null,
       gradient: DEFAULT_GRADIENT,
       ...chart,
       monochrome: inherited.weather_icon_type === 'monochrome',

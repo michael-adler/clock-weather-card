@@ -154,6 +154,7 @@ export const SECTION_FIELDS: Record<SectionKey, EditorField[]> = {
     { name: 'hide', control: 'section-toggle' },
     { name: 'count', selector: { number: { min: 1, mode: 'box', step: 1 } } },
     { name: 'beside_list', selector: bool },
+    forecastFontSize,
     { name: 'gradient', control: 'gradient', advanced: true },
     { name: 'weather_entity', selector: { entity: { domain: 'weather' } }, default: ({ config }: FormContext) => config.entity, advanced: true },
     { name: 'round_temperatures', ...inheritedRounding },

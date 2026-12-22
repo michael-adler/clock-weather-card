@@ -99,8 +99,10 @@ export default css`
     display: block;
   }
 
+  /* Text sizes are in em so sections.forecast_chart.font_size scales them, along with the space they take. */
   clock-weather-card-forecast-chart .chart {
     display: flex;
+    font-size: 1rem;
     height: var(--cwc-chart-height, 10rem);
     min-height: 6rem;
   }
@@ -129,7 +131,7 @@ export default css`
   clock-weather-card-forecast-chart .bar {
     position: relative;
     width: 72%;
-    min-height: 0.9rem;
+    min-height: 0.9em;
     border-radius: 0.35rem 0.35rem 0.2rem 0.2rem;
   }
 
@@ -140,10 +142,10 @@ export default css`
   /* The temperature sits inside the top of its column. */
   clock-weather-card-forecast-chart .temperature {
     position: absolute;
-    top: 0.28rem;
+    top: 0.35em;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 0.8rem;
+    font-size: 0.8em;
     line-height: 1;
     white-space: nowrap;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -151,9 +153,9 @@ export default css`
 
   clock-weather-card-forecast-chart .time {
     margin-top: 0.15rem;
-    font-size: 0.8rem;
-    line-height: 0.9rem;
-    height: 0.9rem;
+    font-size: 0.8em;
+    line-height: 1.125em;
+    height: 1.125em;
     white-space: nowrap;
   }
 

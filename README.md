@@ -510,6 +510,7 @@ With `weather_icon_type: monochrome` the columns are black with white text, the 
 | `weather_entity` | string | no | top-level `entity` | Weather entity whose hourly forecast is charted. Falls back to the card's main `entity` when not set. |
 | `count` | number | no | `12` | Number of hours to show, past ones included. |
 | `beside_list` | boolean | no | `false` | Place the chart to the right of the `forecast_list`, as tall as the list. On a narrow card it wraps below the list. |
+| `font_size` | string | no | `1rem` | CSS length scaling the chart's text, e.g. `1.5rem`. The columns keep their width, so large text may need a lower `count`. Accepts `px`, `rem`, `em`, `vh`, `vw`, `%`. |
 | `round_temperatures` | boolean | no | top-level `round_temperatures` | When `true`, temperatures are rounded to the nearest integer. |
 | `gradient` | map | no | built-in ramp of `forecast_list` | Map of °C → hex (`#rgb`, `#rrggbb`) or `rgb()` color coloring the columns. Ignored with `weather_icon_type: monochrome`. |
 
