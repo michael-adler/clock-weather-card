@@ -406,7 +406,9 @@ test.describe('GUI editor', () => {
       .click()
     await editor.getByLabel('Attribute', { exact: true })
       .click()
-    await editor.getByText('Hidden', { exact: true })
+    // Scoped to the picker, as the summary of the forecast chart section reads "Hidden" too.
+    await editor.getByRole('dialog', { name: 'Attribute' })
+      .getByText('Hidden', { exact: true })
       .click()
     await expandPanel(editor, 'More options')
     await expect(editor.getByRole('textbox', { name: 'Attribute color' }))

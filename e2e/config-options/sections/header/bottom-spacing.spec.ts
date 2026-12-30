@@ -11,13 +11,14 @@ const gapBelowHeader = async (card: Locator): Promise<number> => {
 }
 
 test.describe('sections.header.bottom_spacing', () => {
-  test('adds space between the header and the forecast, following changes (no reload)', async ({ setupCard, clockWeatherCard }) => {
+  test('sets the space between the header and the forecast, following changes (no reload)', async ({ setupCard, clockWeatherCard }) => {
     await setupCard({})
     const before = await gapBelowHeader(clockWeatherCard)
 
     await setupCard({ cardConfig: 'sections: { header: { bottom_spacing: 50px } }' })
+    // Not added to the default gap: the header's margin collapses with the smaller one of the divider.
     await expect.poll(() => gapBelowHeader(clockWeatherCard))
-      .toBeCloseTo(before + 50, 0)
+      .toBeCloseTo(50, 0)
 
     await setupCard({})
     await expect.poll(() => gapBelowHeader(clockWeatherCard))

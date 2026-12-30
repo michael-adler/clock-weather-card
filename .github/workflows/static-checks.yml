@@ -2,7 +2,7 @@ name: Static Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, madler_main]
   pull_request:
   workflow_dispatch:
 
